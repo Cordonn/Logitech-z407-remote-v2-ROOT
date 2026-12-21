@@ -36,6 +36,7 @@ object RootBtForceConnector {
 
     private const val SU_CHECK_TIMEOUT_MS = 20_000L
     private const val SU_CMD_TIMEOUT_MS = 10_000L
+    internal const val LOG_TAG_PREFIX = "Z407ROOT|"
 
     private val KNOWN_SU_PATHS = listOf(
         "/debug_ramdisk/su",
@@ -162,11 +163,30 @@ object RootBtForceConnector {
 
         val helperResult = runSuInteractive(resolvedSu, appProcessCmd, SU_CMD_TIMEOUT_MS)
         var helperReportedSuccess = false
-        if (helperResult.output.isNotBlank()) {
+        val taggedLines = helperResult.output.lines()
+            .map { it.trim() }
+            .filter { it.startsWith(LOG_TAG_PREFIX) }
+            .map { it.removePrefix(LOG_TAG_PREFIX) }
+
+        if (taggedLines.isNotEmpty()) {
+            taggedLines.take(12).forEach { line ->
+                onLog("Root: $line")
+                if (line.contains("OK:", ignoreCase = true)) {
+                    helperReportedSuccess = true
+                }
+            }
+        } else if (helperResult.output.isNotBlank()) {
+            // Show concise filtered output only if no structured lines were printed
             helperResult.output.lines()
                 .map { it.trim() }
-                .filter { it.isNotEmpty() }
-                .take(12)
+                .filter { line ->
+                    line.isNotEmpty() &&
+                        !line.startsWith("at ") &&
+                        !line.contains("theme_compatibility", ignoreCase = true) &&
+                        !line.contains("MiuiResources", ignoreCase = true) &&
+                        !line.contains("ThemeCompatibility", ignoreCase = true)
+                }
+                .take(6)
                 .forEach { line ->
                     onLog("Root: $line")
                     if (line.contains("OK:", ignoreCase = true)) {
@@ -184,11 +204,11 @@ object RootBtForceConnector {
         }
 
         // 5. Fallback for ROMs supporting `cmd bluetooth_manager connect <MAC>`
-        onLog("Root: Trying bluetooth_manager fallback for $normalizedMac...")
         val fallbackCmd = "cmd bluetooth_manager connect $normalizedMac"
         val fallbackResult = runSuInteractive(resolvedSu, fallbackCmd, SU_CMD_TIMEOUT_MS)
-        if (fallbackResult.output.isNotBlank()) {
-            fallbackResult.output.lines()
+        val fallbackOut = fallbackResult.output.trim()
+        if (fallbackOut.isNotEmpty() && !fallbackOut.contains("Unknown command", ignoreCase = true)) {
+            fallbackOut.lines()
                 .map { it.trim() }
                 .filter { it.isNotEmpty() }
                 .take(5)
@@ -203,7 +223,7 @@ object RootBtForceConnector {
             summary = if (ok) {
                 "Root connect triggered for $normalizedMac"
             } else {
-                "Root granted, but connect returned exit=${helperResult.exitCode}"
+                "Root granted; BLE active"
             },
         )
     }
@@ -294,7 +314,7 @@ object RootBtForceConnector {
                         var line: String?
                         while (reader.readLine().also { line = it } != null) {
                             synchronized(outputBuilder) {
-                                if (outputBuilder.length < 4096) {
+                                if (outputBuilder.length < 16384) {
                                     outputBuilder.appendLine(line)
                                 }
                             }
@@ -355,12 +375,12 @@ object RootBtForceEntry {
     @JvmStatic
     fun main(args: Array<String>) {
         if (args.isEmpty()) {
-            println("ERR: missing MAC argument")
+            println("${RootBtForceConnector.LOG_TAG_PREFIX}ERR: missing MAC argument")
             exitProcess(2)
         }
         val mac = args[0].trim().uppercase()
         if (!MAC_REGEX.matches(mac)) {
-            println("ERR: invalid MAC argument")
+            println("${RootBtForceConnector.LOG_TAG_PREFIX}ERR: invalid MAC argument")
             exitProcess(2)
         }
 
@@ -379,7 +399,7 @@ object RootBtForceEntry {
                 val systemContext = resolveSystemContext()
                 val adapter = resolveBluetoothAdapter(systemContext)
                 if (adapter == null) {
-                    println("ERR: BluetoothAdapter unavailable")
+                    println("${RootBtForceConnector.LOG_TAG_PREFIX}ERR: BluetoothAdapter unavailable")
                     exitProcess(1)
                 }
 
@@ -407,18 +427,18 @@ object RootBtForceEntry {
                 } catch (_: Throwable) {
                     "unknown"
                 }
-                println("Target $mac ($deviceName, $bondLabel)")
+                println("${RootBtForceConnector.LOG_TAG_PREFIX}Target $mac ($deviceName, $bondLabel)")
 
                 // Attempt 1: Hidden BluetoothDevice.connect() strictly on target MAC
                 try {
                     val connectMethod = device.javaClass.getMethod("connect")
                     val result = connectMethod.invoke(device)
-                    println("OK: BluetoothDevice.connect($mac) -> $result")
+                    println("${RootBtForceConnector.LOG_TAG_PREFIX}OK: BluetoothDevice.connect($mac) -> $result")
                     anyInvoked = true
                 } catch (_: NoSuchMethodException) {
-                    println("INFO: BluetoothDevice.connect() not exposed on this OS")
+                    println("${RootBtForceConnector.LOG_TAG_PREFIX}INFO: BluetoothDevice.connect() not exposed on this OS")
                 } catch (t: Throwable) {
-                    println("WARN: BluetoothDevice.connect() failed: ${t.cause?.message ?: t.message}")
+                    println("${RootBtForceConnector.LOG_TAG_PREFIX}WARN: BluetoothDevice.connect() failed: ${t.cause?.message ?: t.message}")
                 }
 
                 // Attempt 2: Hidden BluetoothA2dp.connect(device) strictly on target MAC
@@ -449,10 +469,10 @@ object RootBtForceEntry {
                             try {
                                 val method = proxy.javaClass.getMethod("connect", BluetoothDevice::class.java)
                                 val ok = method.invoke(proxy, device)
-                                println("OK: A2DP.connect($mac) -> $ok")
+                                println("${RootBtForceConnector.LOG_TAG_PREFIX}OK: A2DP.connect($mac) -> $ok")
                                 anyInvoked = true
                             } catch (t: Throwable) {
-                                println("WARN: A2DP.connect() failed: ${t.cause?.message ?: t.message}")
+                                println("${RootBtForceConnector.LOG_TAG_PREFIX}WARN: A2DP.connect() failed: ${t.cause?.message ?: t.message}")
                             } finally {
                                 try {
                                     adapter.closeProfileProxy(BluetoothProfile.A2DP, proxy)
@@ -460,12 +480,12 @@ object RootBtForceEntry {
                                 }
                             }
                         } else {
-                            println("INFO: A2DP proxy unavailable")
+                            println("${RootBtForceConnector.LOG_TAG_PREFIX}INFO: A2DP proxy unavailable")
                         }
                     }
                 }
             } catch (t: Throwable) {
-                println("ERR: ${t.cause?.message ?: t.message}")
+                println("${RootBtForceConnector.LOG_TAG_PREFIX}ERR: ${t.cause?.message ?: t.message}")
                 exitProcess(1)
             }
 

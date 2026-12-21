@@ -198,8 +198,22 @@ class Z407ViewModel(application: Application) : AndroidViewModel(application) {
             when (state) {
                 BluetoothAdapter.STATE_ON -> {
                     refreshEnvironmentState()
-                    appendLog("Bluetooth turned on — force-connecting to ${_uiState.value.macAddress}...", LogEntryType.INFO)
-                    forceReconnect(vibrate = false)
+                    if (rootForceJob?.isActive == true) {
+                        appendLog("Bluetooth turned on — starting BLE connect to ${_uiState.value.macAddress}...", LogEntryType.INFO)
+                        if (_uiState.value.hasBluetoothPermissions &&
+                            _uiState.value.connectionStatus == ConnectionStatus.DISCONNECTED
+                        ) {
+                            connect(tryScanFirst = true)
+                        }
+                    } else {
+                        appendLog("Bluetooth turned on — connecting to ${_uiState.value.macAddress}...", LogEntryType.INFO)
+                        if (_uiState.value.hasBluetoothPermissions &&
+                            _uiState.value.connectionStatus == ConnectionStatus.DISCONNECTED
+                        ) {
+                            connect(tryScanFirst = true)
+                        }
+                        ensureReconnectLoopRunning()
+                    }
                 }
                 BluetoothAdapter.STATE_TURNING_OFF,
                 BluetoothAdapter.STATE_OFF -> {
@@ -468,10 +482,17 @@ class Z407ViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 if (result.rootAvailable) {
                     sessionRootUnavailable = false
-                    delay(450L)
+                    delay(350L)
                     refreshEnvironmentState()
-                    if (_uiState.value.hasBluetoothPermissions && _uiState.value.isBluetoothEnabled) {
-                        controller.disconnect()
+                    val latest = _uiState.value
+                    val alreadyActive =
+                        latest.connectionStatus == ConnectionStatus.CONNECTED && latest.notificationsReady
+                    val alreadyConnecting = latest.connectionStatus == ConnectionStatus.CONNECTING
+                    if (!alreadyActive &&
+                        !alreadyConnecting &&
+                        latest.hasBluetoothPermissions &&
+                        latest.isBluetoothEnabled
+                    ) {
                         connect(tryScanFirst = true)
                     }
                 } else {
