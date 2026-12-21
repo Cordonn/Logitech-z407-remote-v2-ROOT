@@ -34,20 +34,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.BluetoothSearching
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.rounded.Bluetooth
-import androidx.compose.material.icons.rounded.BluetoothConnected
-import androidx.compose.material.icons.rounded.BluetoothDisabled
-import androidx.compose.material.icons.rounded.ExpandLess
-import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.RestartAlt
-import androidx.compose.material.icons.rounded.Security
-import androidx.compose.material.icons.rounded.SwapVert
-import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -212,14 +198,14 @@ fun Z407RemoteScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    if (!uiState.hasBluetoothPermissions) {
+                    if (uiState.isEnvironmentReady && !uiState.hasBluetoothPermissions) {
                         PermissionBannerCard(
                             onRequestPermissions = {
                                 onButtonVibrate()
                                 onRequestPermissions()
                             },
                         )
-                    } else if (!uiState.isBluetoothEnabled) {
+                    } else if (uiState.isEnvironmentReady && !uiState.isBluetoothEnabled) {
                         BluetoothOffBannerCard(
                             isRootConnecting = uiState.isRootConnecting,
                             onTurnOnBluetooth = {
@@ -341,7 +327,7 @@ fun Z407RemoteScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.Terminal,
+                                    imageVector = Z407Icons.Terminal,
                                     contentDescription = null,
                                     tint = if (uiState.isLogExpanded) PureWhite else RoyalBlue,
                                     modifier = Modifier.size(18.dp),
@@ -368,7 +354,7 @@ fun Z407RemoteScreen(
                                 }
                             }
                             Icon(
-                                imageVector = if (uiState.isLogExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                                imageVector = if (uiState.isLogExpanded) Z407Icons.ExpandLess else Z407Icons.ExpandMore,
                                 contentDescription = null,
                                 tint = if (uiState.isLogExpanded) PureWhite else RoyalBlue,
                             )
@@ -567,9 +553,9 @@ private fun Z407TopBar(
                 ) {
                     Icon(
                         imageVector = when (status) {
-                            ConnectionStatus.CONNECTED -> Icons.Rounded.BluetoothConnected
-                            ConnectionStatus.CONNECTING -> Icons.AutoMirrored.Rounded.BluetoothSearching
-                            ConnectionStatus.DISCONNECTED -> Icons.Rounded.Bluetooth
+                            ConnectionStatus.CONNECTED -> Z407Icons.BluetoothConnected
+                            ConnectionStatus.CONNECTING -> Z407Icons.BluetoothSearching
+                            ConnectionStatus.DISCONNECTED -> Z407Icons.Bluetooth
                         },
                         contentDescription = stringResource(R.string.action_force_connect),
                         tint = badgeText,
@@ -577,7 +563,7 @@ private fun Z407TopBar(
                     )
                     if (status == ConnectionStatus.CONNECTED) {
                         Icon(
-                            imageVector = Icons.Rounded.SwapVert,
+                            imageVector = Z407Icons.SwapVert,
                             contentDescription = null,
                             tint = badgeText,
                             modifier = Modifier.size(12.dp),
@@ -650,7 +636,7 @@ private fun GlassResetButton(
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.RestartAlt,
+                        imageVector = Z407Icons.RestartAlt,
                         contentDescription = stringResource(R.string.action_factory_reset),
                         tint = if (enabled) AlertRed else InactiveContent,
                         modifier = Modifier.size(14.dp),
@@ -743,7 +729,7 @@ private fun SmallToneCircleButton(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.MusicNote,
+                    imageVector = Z407Icons.MusicNote,
                     contentDescription = stringResource(R.string.tone_description, number),
                     tint = if (enabled) RoyalBlue else InactiveContent,
                     modifier = Modifier.size(12.dp),
@@ -779,7 +765,7 @@ private fun PermissionBannerCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Security,
+                    imageVector = Z407Icons.Security,
                     contentDescription = null,
                     tint = RoyalBlue,
                     modifier = Modifier.size(18.dp),
@@ -808,7 +794,7 @@ private fun PermissionBannerCard(
                     .testTag("grant_permission_button"),
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Bluetooth,
+                    imageVector = Z407Icons.Bluetooth,
                     contentDescription = null,
                     modifier = Modifier.size(18.dp),
                 )
@@ -840,7 +826,7 @@ private fun BluetoothOffBannerCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.BluetoothDisabled,
+                    imageVector = Z407Icons.BluetoothDisabled,
                     contentDescription = null,
                     tint = ConnectingAmber,
                     modifier = Modifier.size(18.dp),
@@ -1006,7 +992,7 @@ private fun BleLogCard(
                         horizontalArrangement = Arrangement.spacedBy(3.dp),
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.ContentCopy,
+                            imageVector = Z407Icons.ContentCopy,
                             contentDescription = stringResource(R.string.action_copy_log),
                             tint = if (logs.isNotEmpty()) RoyalBlue else SlateBlueText.copy(alpha = 0.4f),
                             modifier = Modifier.size(10.dp),
@@ -1034,7 +1020,7 @@ private fun BleLogCard(
                         horizontalArrangement = Arrangement.spacedBy(3.dp),
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.DeleteOutline,
+                            imageVector = Z407Icons.DeleteOutline,
                             contentDescription = stringResource(R.string.action_clear_log),
                             tint = if (logs.isNotEmpty()) AlertRed else SlateBlueText.copy(alpha = 0.4f),
                             modifier = Modifier.size(10.dp),

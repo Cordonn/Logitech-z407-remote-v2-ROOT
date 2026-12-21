@@ -23,6 +23,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.z407remote.RootBtForceConnector
 import com.example.z407remote.Z407BleController
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,6 +35,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -80,6 +82,7 @@ data class Z407UiState(
     val isLogExpanded: Boolean = false,
     val hasBluetoothPermissions: Boolean = false,
     val isBluetoothEnabled: Boolean = true,
+    val isEnvironmentReady: Boolean = false,
     val rootForceConnectEnabled: Boolean = true,
     val isRootConnecting: Boolean = false,
     val statusFeedbackMessage: String? = null,
@@ -126,12 +129,14 @@ class Z407ViewModel(application: Application) : AndroidViewModel(application) {
     private var reconnectAttemptCount = 0
     private var lastAutoRootAttemptMs = 0L
 
-    private val vibrator: Vibrator? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        val manager = application.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
-        manager?.defaultVibrator
-    } else {
-        @Suppress("DEPRECATION")
-        application.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+    private val vibrator: Vibrator? by lazy(LazyThreadSafetyMode.NONE) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val manager = application.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
+            manager?.defaultVibrator
+        } else {
+            @Suppress("DEPRECATION")
+            application.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+        }
     }
 
     private val controller: Z407BleController = Z407BleController(
@@ -233,13 +238,25 @@ class Z407ViewModel(application: Application) : AndroidViewModel(application) {
             IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED),
             ContextCompat.RECEIVER_EXPORTED,
         )
-        refreshEnvironmentState()
         loadPersistedPreferences()
     }
 
     private fun loadPersistedPreferences() {
         viewModelScope.launch {
-            val prefs = getApplication<Application>().z407DataStore.data.first()
+            val (prefs, env) = withContext(Dispatchers.IO) {
+                val ctx = getApplication<Application>()
+                val loadedPrefs = ctx.z407DataStore.data.first()
+                val granted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    ContextCompat.checkSelfPermission(
+                        ctx,
+                        Manifest.permission.BLUETOOTH_CONNECT,
+                    ) == PackageManager.PERMISSION_GRANTED
+                } else {
+                    true
+                }
+                val btEnabled = controller.isBluetoothEnabled()
+                loadedPrefs to (granted to btEnabled)
+            }
             val savedInput = prefs[KEY_SELECTED_INPUT]?.let { raw ->
                 runCatching { InputSource.valueOf(raw) }.getOrNull()
             }
@@ -251,6 +268,9 @@ class Z407ViewModel(application: Application) : AndroidViewModel(application) {
                     volumeLevel = (prefs[KEY_VOLUME_LEVEL] ?: 16).coerceIn(0, VOLUME_MAX_STEPS),
                     selectedInput = savedInput ?: current.selectedInput,
                     rootForceConnectEnabled = prefs[KEY_ROOT_FORCE_CONNECT] ?: true,
+                    hasBluetoothPermissions = env.first,
+                    isBluetoothEnabled = env.second,
+                    isEnvironmentReady = true,
                 )
             }
             prefsLoaded = true
@@ -349,8 +369,8 @@ class Z407ViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun autoConnectIfReady() {
-        refreshEnvironmentState()
         if (!prefsLoaded) return
+        refreshEnvironmentState()
         val state = _uiState.value
         if (state.rootForceConnectEnabled &&
             !sessionRootUnavailable &&
@@ -461,7 +481,7 @@ class Z407ViewModel(application: Application) : AndroidViewModel(application) {
             _uiState.update { it.copy(isRootConnecting = true) }
             try {
                 if (isAuto) {
-                    delay(650L)
+                    delay(250L)
                     if (!isAppInForeground) return@launch
                 }
                 val result = RootBtForceConnector.forceConnectTargetMac(

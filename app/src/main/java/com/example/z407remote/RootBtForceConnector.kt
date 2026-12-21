@@ -231,21 +231,25 @@ object RootBtForceConnector {
     private fun buildSuCandidates(): List<String> {
         val result = LinkedHashSet<String>()
         result.add("su")
-        try {
-            val whichProcess = ProcessBuilder("sh", "-c", "command -v su")
-                .redirectErrorStream(true)
-                .start()
-            whichProcess.outputStream.close()
-            val path = BufferedReader(InputStreamReader(whichProcess.inputStream)).use { it.readLine() }?.trim()
-            whichProcess.destroy()
-            if (!path.isNullOrBlank()) {
-                result.add(path)
-            }
-        } catch (_: Exception) {
-        }
+        var foundKnown = false
         for (path in KNOWN_SU_PATHS) {
             if (runCatching { File(path).exists() }.getOrDefault(false)) {
                 result.add(path)
+                foundKnown = true
+            }
+        }
+        if (!foundKnown) {
+            try {
+                val whichProcess = ProcessBuilder("sh", "-c", "command -v su")
+                    .redirectErrorStream(true)
+                    .start()
+                whichProcess.outputStream.close()
+                val path = BufferedReader(InputStreamReader(whichProcess.inputStream)).use { it.readLine() }?.trim()
+                whichProcess.destroy()
+                if (!path.isNullOrBlank()) {
+                    result.add(path)
+                }
+            } catch (_: Exception) {
             }
         }
         return result.toList()

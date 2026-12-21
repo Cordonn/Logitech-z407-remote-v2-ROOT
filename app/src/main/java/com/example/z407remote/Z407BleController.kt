@@ -78,8 +78,9 @@ class Z407BleController(
         val label: String,
     )
 
-    private val bluetoothManager: BluetoothManager? =
+    private val bluetoothManager: BluetoothManager? by lazy(LazyThreadSafetyMode.NONE) {
         context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
+    }
     private val bluetoothAdapter: BluetoothAdapter?
         get() = bluetoothManager?.adapter
 

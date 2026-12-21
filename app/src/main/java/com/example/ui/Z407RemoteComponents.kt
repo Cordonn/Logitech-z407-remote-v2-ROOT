@@ -25,17 +25,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.BluetoothSearching
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Bluetooth
-import androidx.compose.material.icons.rounded.Cable
 import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.Handshake
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Remove
-import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material.icons.rounded.SkipPrevious
-import androidx.compose.material.icons.rounded.Usb
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -186,7 +178,7 @@ fun PastelCurtainsHeader(
                 verticalArrangement = Arrangement.Center,
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Handshake,
+                    imageVector = Z407Icons.Handshake,
                     contentDescription = stringResource(R.string.action_handshake),
                     tint = RoyalBlue,
                     modifier = Modifier.size(20.dp),
@@ -291,7 +283,7 @@ fun InputBubblesRow(
         LargeInputBubble(
             label = stringResource(R.string.input_usb),
             hexCode = "81-03",
-            icon = Icons.Rounded.Usb,
+            icon = Z407Icons.Usb,
             selected = selectedInput == InputSource.USB,
             enabled = enabled,
             onClick = {
@@ -366,7 +358,7 @@ fun InputBubblesRow(
                     verticalArrangement = Arrangement.Center,
                 ) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.BluetoothSearching,
+                        imageVector = Z407Icons.BluetoothSearching,
                         contentDescription = stringResource(R.string.action_pairing),
                         tint = btContent,
                         modifier = Modifier.size(18.dp),
@@ -419,7 +411,7 @@ fun InputBubblesRow(
                     verticalArrangement = Arrangement.Center,
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Bluetooth,
+                        imageVector = Z407Icons.Bluetooth,
                         contentDescription = stringResource(R.string.input_bt),
                         tint = btContent,
                         modifier = Modifier.size(23.dp),
@@ -445,7 +437,7 @@ fun InputBubblesRow(
         LargeInputBubble(
             label = stringResource(R.string.input_aux),
             hexCode = "81-02",
-            icon = Icons.Rounded.Cable,
+            icon = Z407Icons.Cable,
             selected = selectedInput == InputSource.AUX,
             enabled = enabled,
             onClick = {
@@ -751,7 +743,7 @@ fun TallSteppedSliderColumn(
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        imageVector = Icons.Rounded.Remove,
+                        imageVector = Z407Icons.Remove,
                         contentDescription = minusDescription,
                         tint = if (enabled) DeepBlue else InactiveContent,
                         modifier = Modifier.size(26.dp),
@@ -886,7 +878,7 @@ fun HangingCircularMediaCluster(
                     verticalArrangement = Arrangement.Center,
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.SkipPrevious,
+                        imageVector = Z407Icons.SkipPrevious,
                         contentDescription = stringResource(R.string.action_prev_track),
                         tint = if (enabled) DeepBlue else InactiveContent,
                         modifier = Modifier.size(22.dp),
@@ -921,7 +913,7 @@ fun HangingCircularMediaCluster(
                     verticalArrangement = Arrangement.Center,
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.SkipNext,
+                        imageVector = Z407Icons.SkipNext,
                         contentDescription = stringResource(R.string.action_next_track),
                         tint = if (enabled) DeepBlue else InactiveContent,
                         modifier = Modifier.size(22.dp),

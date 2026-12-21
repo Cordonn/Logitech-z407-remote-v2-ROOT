@@ -54,12 +54,11 @@ class MainActivity : ComponentActivity() {
                     viewModel.setForeground(false)
                 }
 
-                LaunchedEffect(Unit) {
+                LaunchedEffect(uiState.isEnvironmentReady) {
+                    if (!uiState.isEnvironmentReady) return@LaunchedEffect
                     val required = viewModel.requiredPermissions()
                     if (required.isNotEmpty() && !uiState.hasBluetoothPermissions) {
                         permissionLauncher.launch(required)
-                    } else {
-                        viewModel.autoConnectIfReady()
                     }
                 }
 
