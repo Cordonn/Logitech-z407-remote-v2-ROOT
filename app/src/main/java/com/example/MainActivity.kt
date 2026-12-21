@@ -100,6 +100,7 @@ class MainActivity : ComponentActivity() {
                     onToggleLogExpanded = { viewModel.toggleLogExpanded() },
                     onClearLogs = { viewModel.clearLogs() },
                     onGetLogsText = { viewModel.formatLogsForClipboard() },
+                    onStatusFeedbackShown = { viewModel.clearStatusFeedback() },
                 )
             }
         }

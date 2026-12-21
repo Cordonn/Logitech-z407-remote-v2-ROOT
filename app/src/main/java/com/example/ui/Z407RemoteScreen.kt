@@ -136,6 +136,7 @@ fun Z407RemoteScreen(
     onToggleLogExpanded: () -> Unit,
     onClearLogs: () -> Unit,
     onGetLogsText: () -> String,
+    onStatusFeedbackShown: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -151,6 +152,14 @@ fun Z407RemoteScreen(
         if (uiState.isLogExpanded) {
             delay(180L)
             mainScrollState.animateScrollTo(mainScrollState.maxValue)
+        }
+    }
+
+    LaunchedEffect(uiState.statusFeedbackMessage) {
+        val message = uiState.statusFeedbackMessage
+        if (!message.isNullOrBlank()) {
+            snackbarHostState.showSnackbar(message)
+            onStatusFeedbackShown()
         }
     }
 

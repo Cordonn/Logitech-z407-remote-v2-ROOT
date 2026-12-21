@@ -81,6 +81,7 @@ data class Z407UiState(
     val isBluetoothEnabled: Boolean = true,
     val rootForceConnectEnabled: Boolean = true,
     val isRootConnecting: Boolean = false,
+    val statusFeedbackMessage: String? = null,
     val logs: List<BleLogEntry> = emptyList(),
 )
 
@@ -425,7 +426,9 @@ class Z407ViewModel(application: Application) : AndroidViewModel(application) {
 
         val candidateMac = (targetMacOverride ?: _uiState.value.macAddress).trim().uppercase()
         if (!RootBtForceConnector.isValidMacAddress(candidateMac)) {
-            appendLog("Error: Invalid MAC address for root connect: $candidateMac", LogEntryType.ERROR)
+            val msg = "Invalid MAC address: $candidateMac"
+            appendLog("Error: Root connect — $msg", LogEntryType.ERROR)
+            _uiState.update { it.copy(statusFeedbackMessage = msg) }
             return
         }
 
@@ -443,6 +446,10 @@ class Z407ViewModel(application: Application) : AndroidViewModel(application) {
         rootForceJob = viewModelScope.launch {
             _uiState.update { it.copy(isRootConnecting = true) }
             try {
+                if (isAuto) {
+                    delay(650L)
+                    if (!isAppInForeground) return@launch
+                }
                 val result = RootBtForceConnector.forceConnectTargetMac(
                     context = getApplication<Application>().applicationContext,
                     macAddress = candidateMac,
@@ -456,6 +463,9 @@ class Z407ViewModel(application: Application) : AndroidViewModel(application) {
                     },
                 )
                 refreshEnvironmentState()
+                _uiState.update {
+                    it.copy(statusFeedbackMessage = "Root: ${result.summary}")
+                }
                 if (result.rootAvailable) {
                     sessionRootUnavailable = false
                     delay(450L)
@@ -479,6 +489,10 @@ class Z407ViewModel(application: Application) : AndroidViewModel(application) {
                 ensureReconnectLoopRunning()
             }
         }
+    }
+
+    fun clearStatusFeedback() {
+        _uiState.update { it.copy(statusFeedbackMessage = null) }
     }
 
     fun forceReconnect(vibrate: Boolean = true) {
