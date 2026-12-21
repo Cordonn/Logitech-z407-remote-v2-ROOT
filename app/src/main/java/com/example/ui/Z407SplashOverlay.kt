@@ -4,6 +4,7 @@ import android.graphics.ImageDecoder
 import android.graphics.drawable.AnimatedImageDrawable
 import android.os.Build
 import android.widget.ImageView
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -19,9 +20,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -29,8 +32,9 @@ import com.example.R
 import kotlinx.coroutines.delay
 
 /**
- * Full-resolution lightweight animated WebP splash overlay (640x360, ~350 KB).
- * Never displays the static app logo and dismisses immediately once [isAppReady] is true.
+ * Full-resolution animated WebP splash overlay (640x360, ~350 KB) layered directly on top
+ * of its exact Frame 0 underlay so there is zero white flash and zero static app logo.
+ * Dismisses immediately once [isAppReady] becomes true.
  */
 @Composable
 fun Z407SplashOverlay(
@@ -65,6 +69,20 @@ fun Z407SplashOverlay(
             .testTag("animated_splash_overlay"),
         contentAlignment = Alignment.Center,
     ) {
+        val frameModifier = Modifier
+            .fillMaxWidth()
+            .widthIn(max = 420.dp)
+            .padding(horizontal = 16.dp)
+            .aspectRatio(16f / 9f)
+
+        // Exact Frame 0 underneath prevents any blank frame while ImageDecoder initializes
+        Image(
+            painter = painterResource(id = R.drawable.splash_frame0),
+            contentDescription = contentDesc,
+            contentScale = ContentScale.Fit,
+            modifier = frameModifier,
+        )
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             val context = LocalContext.current
             val animatedDrawable = remember(context) {
@@ -93,18 +111,16 @@ fun Z407SplashOverlay(
                             scaleType = ImageView.ScaleType.FIT_CENTER
                             contentDescription = contentDesc
                             setImageDrawable(animatedDrawable)
+                            animatedDrawable.start()
                         }
                     },
                     update = { view ->
                         if (view.drawable !== animatedDrawable) {
                             view.setImageDrawable(animatedDrawable)
+                            animatedDrawable.start()
                         }
                     },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .widthIn(max = 420.dp)
-                        .padding(horizontal = 16.dp)
-                        .aspectRatio(16f / 9f),
+                    modifier = frameModifier,
                 )
             }
         }
