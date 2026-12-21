@@ -1,0 +1,939 @@
+package com.example.ui
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.GenericShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.BluetoothSearching
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Bluetooth
+import androidx.compose.material.icons.rounded.Cable
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Handshake
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material.icons.rounded.Usb
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.R
+import com.example.ui.theme.BrightAzure
+import com.example.ui.theme.ConnectedGreen
+import com.example.ui.theme.DeepBlue
+import com.example.ui.theme.IceBackground
+import com.example.ui.theme.InactiveBorder
+import com.example.ui.theme.InactiveContent
+import com.example.ui.theme.InactiveSurface
+import com.example.ui.theme.JetBrainsMonoFontFamily
+import com.example.ui.theme.NavyText
+import com.example.ui.theme.PastelCurtainCenter
+import com.example.ui.theme.PastelCurtainLeft
+import com.example.ui.theme.PastelCurtainRight
+import com.example.ui.theme.PastelCurtainStroke
+import com.example.ui.theme.PureWhite
+import com.example.ui.theme.RoyalBlue
+import com.example.ui.theme.SkyBlueBorder
+import com.example.ui.theme.SkyBlueSoft
+import com.example.ui.theme.SlateBlueText
+import com.example.z407remote.Z407BleController
+import kotlin.math.roundToInt
+
+private val CrescentCurtainShape = GenericShape { size, _ ->
+    val w = size.width
+    val h = size.height
+    val arcStartY = h * 0.74f
+    moveTo(0f, 0f)
+    lineTo(w, 0f)
+    lineTo(w, arcStartY)
+    quadraticTo(w * 0.5f, h * 1.12f, 0f, arcStartY)
+    close()
+}
+
+@Composable
+fun PastelCurtainsHeader(
+    uiState: Z407UiState,
+    onEditMacClick: () -> Unit,
+    onHandshakeClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        // Left Curtain: Last Response
+        Surface(
+            shape = CrescentCurtainShape,
+            color = PastelCurtainLeft,
+            border = BorderStroke(1.dp, PastelCurtainStroke),
+            shadowElevation = 2.dp,
+            modifier = Modifier
+                .weight(1f)
+                .height(84.dp),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(start = 6.dp, end = 6.dp, top = 6.dp, bottom = 14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Text(
+                    text = stringResource(R.string.label_last_response),
+                    fontSize = 8.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.4.sp,
+                    color = SlateBlueText,
+                    maxLines = 1,
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = uiState.lastResponseHex.ifEmpty { stringResource(R.string.no_response_yet) },
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp,
+                    color = if (uiState.lastResponseHex.isNotEmpty()) RoyalBlue else SlateBlueText,
+                    maxLines = 1,
+                    softWrap = false,
+                )
+                if (uiState.lastResponseDescription.isNotEmpty()) {
+                    Text(
+                        text = uiState.lastResponseDescription,
+                        fontSize = 8.5.sp,
+                        color = DeepBlue,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+
+        // Center Curtain: Handshake (always active & clickable)
+        Surface(
+            shape = CrescentCurtainShape,
+            color = PastelCurtainCenter,
+            border = BorderStroke(1.3.dp, RoyalBlue.copy(alpha = 0.55f)),
+            shadowElevation = 4.dp,
+            modifier = Modifier
+                .weight(1.06f)
+                .height(88.dp)
+                .clip(CrescentCurtainShape)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = ripple(color = RoyalBlue),
+                    onClick = onHandshakeClick,
+                )
+                .testTag("handshake_button"),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(start = 6.dp, end = 6.dp, top = 6.dp, bottom = 15.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Handshake,
+                    contentDescription = stringResource(R.string.action_handshake),
+                    tint = RoyalBlue,
+                    modifier = Modifier.size(20.dp),
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = stringResource(R.string.action_handshake),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontSize = 12.sp,
+                    color = DeepBlue,
+                    maxLines = 1,
+                )
+                Text(
+                    text = stringResource(R.string.handshake_codes),
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 8.5.sp,
+                    color = SlateBlueText,
+                    maxLines = 1,
+                )
+            }
+        }
+
+        // Right Curtain: MAC + current MAC underneath
+        Surface(
+            shape = CrescentCurtainShape,
+            color = PastelCurtainRight,
+            border = BorderStroke(1.dp, PastelCurtainStroke),
+            shadowElevation = 2.dp,
+            modifier = Modifier
+                .weight(1f)
+                .height(84.dp)
+                .clip(CrescentCurtainShape)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = ripple(color = RoyalBlue),
+                    onClick = onEditMacClick,
+                )
+                .testTag("edit_mac_button"),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(start = 6.dp, end = 6.dp, top = 6.dp, bottom = 14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.label_mac_address),
+                        fontSize = 8.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.5.sp,
+                        color = SlateBlueText,
+                    )
+                    Icon(
+                        imageVector = Icons.Rounded.Edit,
+                        contentDescription = stringResource(R.string.action_edit_mac),
+                        tint = RoyalBlue,
+                        modifier = Modifier.size(10.dp),
+                    )
+                }
+                Spacer(modifier = Modifier.height(3.dp))
+                Text(
+                    text = uiState.macAddress,
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 9.sp,
+                    color = NavyText,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Input bubbles below the curtains:
+ * - Left: USB (81-03)
+ * - Center: Large bubble cleanly sliced straight from top to bottom into Pair (82-00) on left and Bluetooth (81-01) on right
+ * - Right: AUX (81-02)
+ * - Whichever mode (USB, Bluetooth, AUX) was pressed last stays green.
+ */
+@Composable
+fun InputBubblesRow(
+    enabled: Boolean,
+    selectedInput: InputSource?,
+    onInputSelect: (ByteArray, String, InputSource) -> Unit,
+    onPairingClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // Left Large Bubble: USB (81-03)
+        LargeInputBubble(
+            label = stringResource(R.string.input_usb),
+            hexCode = "81-03",
+            icon = Icons.Rounded.Usb,
+            selected = selectedInput == InputSource.USB,
+            enabled = enabled,
+            onClick = {
+                onInputSelect(
+                    Z407BleController.CMD_INPUT_USB,
+                    "INPUT_USB",
+                    InputSource.USB,
+                )
+            },
+            modifier = Modifier
+                .weight(0.92f)
+                .height(82.dp)
+                .testTag("input_usb_button"),
+        )
+
+        // Center Large Bubble: Straight top-to-bottom split between Pair (left) & Bluetooth (right), no dark ring
+        val btSelected = selectedInput == InputSource.BLUETOOTH
+        val btBg by animateColorAsState(
+            targetValue = when {
+                btSelected && enabled -> ConnectedGreen
+                btSelected && !enabled -> ConnectedGreen.copy(alpha = 0.72f)
+                !enabled -> InactiveSurface
+                else -> PureWhite
+            },
+            animationSpec = spring(),
+            label = "bt_bubble_bg",
+        )
+        val btBorder = when {
+            btSelected -> ConnectedGreen
+            !enabled -> InactiveBorder
+            else -> RoyalBlue.copy(alpha = 0.55f)
+        }
+        val btContent = when {
+            btSelected -> PureWhite
+            !enabled -> InactiveContent
+            else -> DeepBlue
+        }
+        val splitLineColor = when {
+            btSelected -> PureWhite.copy(alpha = 0.45f)
+            !enabled -> InactiveBorder
+            else -> RoyalBlue.copy(alpha = 0.30f)
+        }
+
+        Surface(
+            shape = CircleShape,
+            color = btBg,
+            border = BorderStroke(if (btSelected) 2.dp else 1.4.dp, btBorder),
+            shadowElevation = if (btSelected || enabled) 4.dp else 0.dp,
+            modifier = Modifier
+                .weight(1.62f)
+                .height(90.dp)
+                .clip(CircleShape),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxSize(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                // Left flat-cut half: Pair (82-00)
+                Column(
+                    modifier = Modifier
+                        .weight(0.85f)
+                        .fillMaxHeight()
+                        .clickable(
+                            enabled = enabled,
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = ripple(color = if (btSelected) PureWhite else RoyalBlue),
+                            onClick = onPairingClick,
+                        )
+                        .padding(start = 8.dp, end = 4.dp)
+                        .testTag("pairing_button"),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.BluetoothSearching,
+                        contentDescription = stringResource(R.string.action_pairing),
+                        tint = btContent,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.height(1.dp))
+                    Text(
+                        text = stringResource(R.string.action_pairing),
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = btContent,
+                        maxLines = 1,
+                    )
+                    Text(
+                        text = "82-00",
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 8.sp,
+                        color = btContent.copy(alpha = 0.85f),
+                        maxLines = 1,
+                    )
+                }
+
+                // Clean straight top-to-bottom cut line
+                Box(
+                    modifier = Modifier
+                        .width(1.5.dp)
+                        .fillMaxHeight()
+                        .background(splitLineColor),
+                )
+
+                // Right flat-cut half: Bluetooth (81-01)
+                Column(
+                    modifier = Modifier
+                        .weight(1.15f)
+                        .fillMaxHeight()
+                        .clickable(
+                            enabled = enabled,
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = ripple(color = if (btSelected) PureWhite else RoyalBlue),
+                            onClick = {
+                                onInputSelect(
+                                    Z407BleController.CMD_INPUT_BT,
+                                    "INPUT_BT",
+                                    InputSource.BLUETOOTH,
+                                )
+                            },
+                        )
+                        .padding(start = 4.dp, end = 10.dp)
+                        .testTag("input_bt_button"),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Bluetooth,
+                        contentDescription = stringResource(R.string.input_bt),
+                        tint = btContent,
+                        modifier = Modifier.size(23.dp),
+                    )
+                    Text(
+                        text = stringResource(R.string.input_bt),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = btContent,
+                        maxLines = 1,
+                    )
+                    Text(
+                        text = "81-01",
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 9.5.sp,
+                        color = btContent.copy(alpha = 0.85f),
+                    )
+                }
+            }
+        }
+
+        // Right Large Bubble: AUX (81-02)
+        LargeInputBubble(
+            label = stringResource(R.string.input_aux),
+            hexCode = "81-02",
+            icon = Icons.Rounded.Cable,
+            selected = selectedInput == InputSource.AUX,
+            enabled = enabled,
+            onClick = {
+                onInputSelect(
+                    Z407BleController.CMD_INPUT_AUX,
+                    "INPUT_AUX",
+                    InputSource.AUX,
+                )
+            },
+            modifier = Modifier
+                .weight(0.92f)
+                .height(82.dp)
+                .testTag("input_aux_button"),
+        )
+    }
+}
+
+@Composable
+private fun LargeInputBubble(
+    label: String,
+    hexCode: String,
+    icon: ImageVector,
+    selected: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val bgColor by animateColorAsState(
+        targetValue = when {
+            selected && enabled -> ConnectedGreen
+            selected && !enabled -> ConnectedGreen.copy(alpha = 0.72f)
+            !enabled -> InactiveSurface
+            else -> PureWhite
+        },
+        animationSpec = spring(),
+        label = "input_bubble_bg",
+    )
+    val borderColor = when {
+        selected -> ConnectedGreen
+        !enabled -> InactiveBorder
+        else -> SkyBlueBorder
+    }
+    val contentColor = when {
+        selected -> PureWhite
+        !enabled -> InactiveContent
+        else -> DeepBlue
+    }
+
+    Surface(
+        shape = CircleShape,
+        color = bgColor,
+        border = BorderStroke(if (selected) 2.dp else 1.4.dp, borderColor),
+        shadowElevation = if (selected || enabled) 3.dp else 0.dp,
+        modifier = modifier
+            .clip(CircleShape)
+            .clickable(
+                enabled = enabled,
+                interactionSource = remember { MutableInteractionSource() },
+                indication = ripple(color = if (selected) PureWhite else RoyalBlue),
+                onClick = onClick,
+            ),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = contentColor,
+                modifier = Modifier.size(22.dp),
+            )
+            Spacer(modifier = Modifier.height(1.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                fontSize = 12.sp,
+                color = contentColor,
+                maxLines = 1,
+            )
+            Text(
+                text = hexCode,
+                fontFamily = FontFamily.Monospace,
+                fontSize = 9.5.sp,
+                color = contentColor.copy(alpha = 0.85f),
+            )
+        }
+    }
+}
+
+/**
+ * 2x taller vertical stepped slider (0..100) with a large '+' button at top and large '-' button at bottom,
+ * triggering vibration on every single step moved.
+ */
+@Composable
+fun TallSteppedSliderColumn(
+    title: String,
+    currentStep: Int,
+    maxSteps: Int,
+    enabled: Boolean,
+    plusDescription: String,
+    minusDescription: String,
+    plusTestTag: String,
+    minusTestTag: String,
+    onStepVibrate: () -> Unit,
+    onStepButtonClick: (delta: Int) -> Unit,
+    onStepCommitted: (targetStep: Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var previewStep by remember(currentStep) { mutableFloatStateOf(currentStep.toFloat()) }
+    var lastVibratedStep by remember(currentStep) { mutableIntStateOf(currentStep) }
+    var isDragging by remember { mutableStateOf(false) }
+
+    val displayedStep = if (isDragging) previewStep.roundToInt().coerceIn(0, maxSteps) else currentStep
+
+    Surface(
+        modifier = modifier
+            .width(64.dp)
+            .height(366.dp),
+        shape = RoundedCornerShape(30.dp),
+        color = if (enabled) PureWhite else InactiveSurface,
+        border = BorderStroke(1.dp, if (enabled) SkyBlueBorder else InactiveBorder),
+        shadowElevation = if (enabled) 3.dp else 0.dp,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(vertical = 6.dp, horizontal = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
+            // Large '+' Button at Top
+            Surface(
+                shape = CircleShape,
+                color = if (enabled) RoyalBlue else InactiveSurface,
+                border = BorderStroke(1.dp, if (enabled) RoyalBlue else InactiveBorder),
+                shadowElevation = if (enabled) 2.dp else 0.dp,
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .clickable(
+                        enabled = enabled,
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = ripple(color = PureWhite),
+                        onClick = { onStepButtonClick(+1) },
+                    )
+                    .testTag(plusTestTag),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Rounded.Add,
+                        contentDescription = plusDescription,
+                        tint = if (enabled) PureWhite else InactiveContent,
+                        modifier = Modifier.size(26.dp),
+                    )
+                }
+            }
+
+            // Title & live percentage readout
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    text = title,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (enabled) RoyalBlue else InactiveContent,
+                    letterSpacing = 0.5.sp,
+                )
+                Text(
+                    text = "$displayedStep",
+                    fontFamily = JetBrainsMonoFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 11.sp,
+                    color = if (enabled) NavyText else InactiveContent,
+                )
+            }
+
+            // Tall 100-division Vertical Slider Track
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(vertical = 4.dp)
+                    .pointerInput(enabled, maxSteps, currentStep) {
+                        if (!enabled) return@pointerInput
+                        detectTapGestures { offset ->
+                            val ratio = (1f - (offset.y / size.height.toFloat())).coerceIn(0f, 1f)
+                            val target = (ratio * maxSteps).roundToInt().coerceIn(0, maxSteps)
+                            if (target != currentStep) {
+                                onStepVibrate()
+                            }
+                            previewStep = target.toFloat()
+                            onStepCommitted(target)
+                        }
+                    }
+                    .pointerInput(enabled, maxSteps) {
+                        if (!enabled) return@pointerInput
+                        detectVerticalDragGestures(
+                            onDragStart = { offset ->
+                                isDragging = true
+                                val ratio = (1f - (offset.y / size.height.toFloat())).coerceIn(0f, 1f)
+                                val step = (ratio * maxSteps).roundToInt().coerceIn(0, maxSteps)
+                                previewStep = ratio * maxSteps
+                                lastVibratedStep = step
+                            },
+                            onVerticalDrag = { change, _ ->
+                                change.consume()
+                                val ratio = (1f - (change.position.y / size.height.toFloat())).coerceIn(0f, 1f)
+                                previewStep = ratio * maxSteps
+                                val stepped = previewStep.roundToInt().coerceIn(0, maxSteps)
+                                if (stepped != lastVibratedStep) {
+                                    lastVibratedStep = stepped
+                                    onStepVibrate()
+                                }
+                            },
+                            onDragEnd = {
+                                val target = previewStep.roundToInt().coerceIn(0, maxSteps)
+                                isDragging = false
+                                onStepCommitted(target)
+                            },
+                            onDragCancel = {
+                                isDragging = false
+                                previewStep = currentStep.toFloat()
+                            },
+                        )
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                val fraction = (displayedStep.toFloat() / maxSteps.toFloat()).coerceIn(0f, 1f)
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val trackWidth = 12.dp.toPx()
+                    val trackLeft = (size.width - trackWidth) / 2f
+                    val topPad = 8.dp.toPx()
+                    val bottomPad = 8.dp.toPx()
+                    val usableHeight = (size.height - topPad - bottomPad).coerceAtLeast(1f)
+
+                    drawRoundRect(
+                        color = if (enabled) SkyBlueSoft else IceBackground,
+                        topLeft = Offset(trackLeft, topPad),
+                        size = Size(trackWidth, usableHeight),
+                        cornerRadius = CornerRadius(trackWidth / 2f, trackWidth / 2f),
+                    )
+
+                    val visualTicks = maxSteps.coerceAtLeast(1)
+                    val majorInterval = if (visualTicks == 32) 8 else 5
+                    for (i in 0..visualTicks) {
+                        val y = topPad + usableHeight * (1f - i.toFloat() / visualTicks.toFloat())
+                        val isMajor = i % majorInterval == 0
+                        drawLine(
+                            color = if (enabled) SkyBlueBorder else InactiveBorder,
+                            start = Offset(trackLeft - if (isMajor) 7.dp.toPx() else 4.dp.toPx(), y),
+                            end = Offset(trackLeft - 1.5.dp.toPx(), y),
+                            strokeWidth = if (isMajor) 1.4.dp.toPx() else 0.9.dp.toPx(),
+                        )
+                    }
+
+                    val fillHeight = usableHeight * fraction
+                    val fillTop = topPad + (usableHeight - fillHeight)
+                    if (fillHeight > 0f) {
+                        drawRoundRect(
+                            color = if (enabled) RoyalBlue else InactiveContent.copy(alpha = 0.45f),
+                            topLeft = Offset(trackLeft, fillTop),
+                            size = Size(trackWidth, fillHeight),
+                            cornerRadius = CornerRadius(trackWidth / 2f, trackWidth / 2f),
+                        )
+                    }
+
+                    val thumbY = topPad + usableHeight * (1f - fraction)
+                    val thumbRadius = 11.dp.toPx()
+                    drawCircle(
+                        color = if (enabled) PureWhite else InactiveSurface,
+                        radius = thumbRadius,
+                        center = Offset(size.width / 2f, thumbY),
+                    )
+                    drawCircle(
+                        color = if (enabled) RoyalBlue else InactiveContent,
+                        radius = thumbRadius,
+                        center = Offset(size.width / 2f, thumbY),
+                        style = Stroke(width = 2.5.dp.toPx()),
+                    )
+                }
+            }
+
+            // Large '-' Button at Bottom
+            Surface(
+                shape = CircleShape,
+                color = if (enabled) SkyBlueSoft else InactiveSurface,
+                border = BorderStroke(1.2.dp, if (enabled) RoyalBlue.copy(alpha = 0.45f) else InactiveBorder),
+                shadowElevation = if (enabled) 1.dp else 0.dp,
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .clickable(
+                        enabled = enabled,
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = ripple(color = RoyalBlue),
+                        onClick = { onStepButtonClick(-1) },
+                    )
+                    .testTag(minusTestTag),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Rounded.Remove,
+                        contentDescription = minusDescription,
+                        tint = if (enabled) DeepBlue else InactiveContent,
+                        modifier = Modifier.size(26.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Circular Play/Pause hub (larger) with smaller circular Prev & Next buttons hanging from it.
+ */
+@Composable
+fun HangingCircularMediaCluster(
+    enabled: Boolean,
+    onPlayPauseClick: () -> Unit,
+    onPrevClick: () -> Unit,
+    onNextClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(174.dp),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            val hubCenter = Offset(w * 0.5f, 44.dp.toPx())
+            val prevTarget = Offset(w * 0.24f, h - 30.dp.toPx())
+            val nextTarget = Offset(w * 0.76f, h - 30.dp.toPx())
+
+            val tetherColor = if (enabled) BrightAzure.copy(alpha = 0.55f) else InactiveBorder
+            val leftPath = Path().apply {
+                moveTo(hubCenter.x - 24.dp.toPx(), hubCenter.y + 22.dp.toPx())
+                quadraticTo(
+                    w * 0.25f,
+                    hubCenter.y + 42.dp.toPx(),
+                    prevTarget.x,
+                    prevTarget.y - 24.dp.toPx(),
+                )
+            }
+            val rightPath = Path().apply {
+                moveTo(hubCenter.x + 24.dp.toPx(), hubCenter.y + 22.dp.toPx())
+                quadraticTo(
+                    w * 0.75f,
+                    hubCenter.y + 42.dp.toPx(),
+                    nextTarget.x,
+                    nextTarget.y - 24.dp.toPx(),
+                )
+            }
+
+            drawPath(
+                path = leftPath,
+                color = tetherColor,
+                style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round),
+            )
+            drawPath(
+                path = rightPath,
+                color = tetherColor,
+                style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round),
+            )
+        }
+
+        // Larger Upper-Center Circle: Play / Pause (80-04)
+        Surface(
+            shape = CircleShape,
+            color = if (enabled) RoyalBlue else InactiveSurface,
+            border = BorderStroke(2.5.dp, if (enabled) PureWhite else InactiveBorder),
+            shadowElevation = if (enabled) 7.dp else 0.dp,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = 6.dp)
+                .size(86.dp)
+                .clip(CircleShape)
+                .clickable(
+                    enabled = enabled,
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = ripple(color = PureWhite),
+                    onClick = onPlayPauseClick,
+                )
+                .testTag("play_pause_button"),
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.PlayArrow,
+                    contentDescription = stringResource(R.string.action_play_pause),
+                    tint = if (enabled) PureWhite else InactiveContent,
+                    modifier = Modifier.size(34.dp),
+                )
+                Text(
+                    text = "80-04",
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 9.sp,
+                    color = if (enabled) PureWhite.copy(alpha = 0.88f) else InactiveContent,
+                )
+            }
+        }
+
+        // Hanging Left & Right Smaller Circles: Prev (80-06) and Next (80-05)
+        Row(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 2.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Surface(
+                shape = CircleShape,
+                color = if (enabled) PureWhite else InactiveSurface,
+                border = BorderStroke(1.4.dp, if (enabled) RoyalBlue.copy(alpha = 0.55f) else InactiveBorder),
+                shadowElevation = if (enabled) 4.dp else 0.dp,
+                modifier = Modifier
+                    .size(58.dp)
+                    .clip(CircleShape)
+                    .clickable(
+                        enabled = enabled,
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = ripple(color = RoyalBlue),
+                        onClick = onPrevClick,
+                    )
+                    .testTag("prev_button"),
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.SkipPrevious,
+                        contentDescription = stringResource(R.string.action_prev_track),
+                        tint = if (enabled) DeepBlue else InactiveContent,
+                        modifier = Modifier.size(22.dp),
+                    )
+                    Text(
+                        text = "80-06",
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 8.sp,
+                        color = if (enabled) SlateBlueText else InactiveContent,
+                    )
+                }
+            }
+
+            Surface(
+                shape = CircleShape,
+                color = if (enabled) PureWhite else InactiveSurface,
+                border = BorderStroke(1.4.dp, if (enabled) RoyalBlue.copy(alpha = 0.55f) else InactiveBorder),
+                shadowElevation = if (enabled) 4.dp else 0.dp,
+                modifier = Modifier
+                    .size(58.dp)
+                    .clip(CircleShape)
+                    .clickable(
+                        enabled = enabled,
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = ripple(color = RoyalBlue),
+                        onClick = onNextClick,
+                    )
+                    .testTag("next_button"),
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.SkipNext,
+                        contentDescription = stringResource(R.string.action_next_track),
+                        tint = if (enabled) DeepBlue else InactiveContent,
+                        modifier = Modifier.size(22.dp),
+                    )
+                    Text(
+                        text = "80-05",
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 8.sp,
+                        color = if (enabled) SlateBlueText else InactiveContent,
+                    )
+                }
+            }
+        }
+    }
+}

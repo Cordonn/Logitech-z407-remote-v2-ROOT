@@ -1,11 +1,18 @@
-<div align="center">
+## Logitech Z407 Bluetooth Remote Control
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+An Android remote control app designed specifically for **Logitech Z407 speakers**.
 
-  <h1>Built with AI Studio</h2>
+### How to Connect
+1. Turn on Bluetooth on your phone.
+2. Find your speaker's Bluetooth MAC address in your phone's Bluetooth device list.
+3. Enter or edit the MAC address in the app if necessary.
+4. Connect and enjoy!
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+### ⚠️ Important: Original Remote Must Be Disabled
+**Before using this app, remove the batteries from the original Logitech Z407 remote control.**
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
+Only ONE remote controller can be connected at a time. The original remote must be completely disconnected before connecting through this app.
 
-</div>
+### Compatibility
+- Designed specifically for Logitech Z407 speakers.
+- Requires Bluetooth on your Android phone.
