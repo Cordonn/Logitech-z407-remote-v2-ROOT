@@ -79,7 +79,7 @@ data class Z407UiState(
     val isLogExpanded: Boolean = false,
     val hasBluetoothPermissions: Boolean = false,
     val isBluetoothEnabled: Boolean = true,
-    val rootForceConnectEnabled: Boolean = false,
+    val rootForceConnectEnabled: Boolean = true,
     val isRootConnecting: Boolean = false,
     val logs: List<BleLogEntry> = emptyList(),
 )
@@ -99,7 +99,7 @@ class Z407ViewModel(application: Application) : AndroidViewModel(application) {
         private val KEY_BASS_LEVEL = intPreferencesKey("bass_level_v3")
         private val KEY_VOLUME_LEVEL = intPreferencesKey("volume_level_v3")
         private val KEY_SELECTED_INPUT = stringPreferencesKey("selected_input")
-        private val KEY_ROOT_FORCE_CONNECT = booleanPreferencesKey("root_force_connect")
+        private val KEY_ROOT_FORCE_CONNECT = booleanPreferencesKey("root_force_connect_v2")
     }
 
     private val _uiState = MutableStateFlow(Z407UiState())
@@ -115,6 +115,9 @@ class Z407ViewModel(application: Application) : AndroidViewModel(application) {
 
     @Volatile
     private var prefsLoaded = false
+
+    @Volatile
+    private var sessionRootUnavailable = false
 
     private var reconnectLoopJob: Job? = null
     private var rootForceJob: Job? = null
@@ -231,7 +234,7 @@ class Z407ViewModel(application: Application) : AndroidViewModel(application) {
                     bassLevel = (prefs[KEY_BASS_LEVEL] ?: 8).coerceIn(0, BASS_MAX_STEPS),
                     volumeLevel = (prefs[KEY_VOLUME_LEVEL] ?: 16).coerceIn(0, VOLUME_MAX_STEPS),
                     selectedInput = savedInput ?: current.selectedInput,
-                    rootForceConnectEnabled = prefs[KEY_ROOT_FORCE_CONNECT] ?: false,
+                    rootForceConnectEnabled = prefs[KEY_ROOT_FORCE_CONNECT] ?: true,
                 )
             }
             prefsLoaded = true
@@ -333,23 +336,30 @@ class Z407ViewModel(application: Application) : AndroidViewModel(application) {
         refreshEnvironmentState()
         if (!prefsLoaded) return
         val state = _uiState.value
+        if (state.rootForceConnectEnabled &&
+            !sessionRootUnavailable &&
+            state.connectionStatus == ConnectionStatus.DISCONNECTED
+        ) {
+            maybeRunAutoRootForceConnect()
+            ensureReconnectLoopRunning()
+            return
+        }
         if (state.hasBluetoothPermissions && state.isBluetoothEnabled) {
             if (state.connectionStatus == ConnectionStatus.DISCONNECTED) {
                 connect(tryScanFirst = true)
             }
             ensureReconnectLoopRunning()
-        } else if (state.rootForceConnectEnabled && state.connectionStatus == ConnectionStatus.DISCONNECTED) {
-            maybeRunAutoRootForceConnect()
         }
     }
 
     private fun maybeRunAutoRootForceConnect() {
         val now = System.currentTimeMillis()
         if (!_uiState.value.rootForceConnectEnabled) return
+        if (sessionRootUnavailable) return
         if (rootForceJob?.isActive == true) return
         if (now - lastAutoRootAttemptMs < AUTO_ROOT_COOLDOWN_MS) return
         lastAutoRootAttemptMs = now
-        forceConnectWithRoot(vibrate = false)
+        forceConnectWithRoot(vibrate = false, isAuto = true)
     }
 
     private fun ensureReconnectLoopRunning() {
@@ -366,12 +376,12 @@ class Z407ViewModel(application: Application) : AndroidViewModel(application) {
                 if (state.connectionStatus != ConnectionStatus.DISCONNECTED) continue
                 if (state.hasBluetoothPermissions && state.isBluetoothEnabled) {
                     val useScan = reconnectAttemptCount % 2 == 0
-                    if (state.rootForceConnectEnabled && reconnectAttemptCount >= 2) {
+                    if (state.rootForceConnectEnabled && !sessionRootUnavailable && reconnectAttemptCount >= 2) {
                         maybeRunAutoRootForceConnect()
                     }
                     reconnectAttemptCount++
                     connect(tryScanFirst = useScan)
-                } else if (state.rootForceConnectEnabled) {
+                } else if (state.rootForceConnectEnabled && !sessionRootUnavailable) {
                     maybeRunAutoRootForceConnect()
                 }
             }
@@ -380,6 +390,9 @@ class Z407ViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setRootForceConnectEnabled(enabled: Boolean) {
         vibratePulse()
+        if (enabled) {
+            sessionRootUnavailable = false
+        }
         _uiState.update { it.copy(rootForceConnectEnabled = enabled) }
         appendLog(
             if (enabled) {
@@ -394,13 +407,20 @@ class Z407ViewModel(application: Application) : AndroidViewModel(application) {
                 prefs[KEY_ROOT_FORCE_CONNECT] = enabled
             }
         }
+        if (enabled && _uiState.value.connectionStatus == ConnectionStatus.DISCONNECTED) {
+            forceConnectWithRoot(vibrate = false)
+        }
     }
 
     fun forceConnectWithRoot(
         targetMacOverride: String? = null,
         vibrate: Boolean = true,
+        isAuto: Boolean = false,
     ) {
         if (vibrate) vibratePulse()
+        if (!isAuto) {
+            sessionRootUnavailable = false
+        }
         if (rootForceJob?.isActive == true) return
 
         val candidateMac = (targetMacOverride ?: _uiState.value.macAddress).trim().uppercase()
@@ -437,10 +457,20 @@ class Z407ViewModel(application: Application) : AndroidViewModel(application) {
                 )
                 refreshEnvironmentState()
                 if (result.rootAvailable) {
+                    sessionRootUnavailable = false
                     delay(450L)
                     refreshEnvironmentState()
                     if (_uiState.value.hasBluetoothPermissions && _uiState.value.isBluetoothEnabled) {
                         controller.disconnect()
+                        connect(tryScanFirst = true)
+                    }
+                } else {
+                    sessionRootUnavailable = true
+                    // Fall back immediately to normal BLE connect if permissions/BT are ready
+                    if (_uiState.value.hasBluetoothPermissions &&
+                        _uiState.value.isBluetoothEnabled &&
+                        _uiState.value.connectionStatus == ConnectionStatus.DISCONNECTED
+                    ) {
                         connect(tryScanFirst = true)
                     }
                 }

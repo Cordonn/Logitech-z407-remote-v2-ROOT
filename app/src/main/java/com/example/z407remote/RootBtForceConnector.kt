@@ -34,8 +34,16 @@ object RootBtForceConnector {
     private val MAC_REGEX = Regex("^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$")
     private val PACKAGE_REGEX = Regex("^[a-zA-Z0-9_.]+$")
 
-    private const val SU_CHECK_TIMEOUT_MS = 5000L
-    private const val SU_CMD_TIMEOUT_MS = 8500L
+    private const val SU_CHECK_TIMEOUT_MS = 15_000L
+    private const val SU_CMD_TIMEOUT_MS = 10_000L
+
+    private val SU_CANDIDATES = listOf(
+        "su",
+        "/system/bin/su",
+        "/system/xbin/su",
+        "/sbin/su",
+        "/debug_ramdisk/su",
+    )
 
     fun isValidMacAddress(mac: String): Boolean =
         MAC_REGEX.matches(mac.trim().uppercase())
@@ -57,13 +65,27 @@ object RootBtForceConnector {
             )
         }
 
-        // 1. Verify root access safely with timeout
-        onLog("Root: Checking su access for $normalizedMac...")
-        val idCheck = runSuCommand("id", SU_CHECK_TIMEOUT_MS)
-        if (!idCheck.completed || idCheck.exitCode != 0 || !idCheck.output.contains("uid=0")) {
+        // 1. Verify root access (Magisk / KernelSU / APatch) safely with generous prompt timeout
+        onLog("Root: Requesting superuser access (Magisk) for $normalizedMac...")
+        var resolvedSu: String? = null
+        var lastResult = ShellResult(completed = false, exitCode = -1, output = "su not found")
+        for (candidate in SU_CANDIDATES) {
+            val check = runSuCommand(candidate, "id", SU_CHECK_TIMEOUT_MS)
+            lastResult = check
+            if (check.completed && check.exitCode == 0 && check.output.contains("uid=0")) {
+                resolvedSu = candidate
+                break
+            }
+            // If user explicitly denied or prompt timed out, don't retry other paths and double-prompt
+            if (!check.completed || check.output.contains("denied", ignoreCase = true)) {
+                break
+            }
+        }
+
+        if (resolvedSu == null) {
             val reason = when {
-                !idCheck.completed -> "Root prompt timed out."
-                idCheck.output.isNotBlank() -> idCheck.output.lines().first().take(120)
+                !lastResult.completed && lastResult.output == "timeout" -> "Magisk prompt timed out (15s)."
+                lastResult.output.isNotBlank() -> lastResult.output.lines().first().take(120)
                 else -> "Root (su) not available or denied."
             }
             onLog("Error: Root unavailable — $reason")
@@ -74,11 +96,14 @@ object RootBtForceConnector {
             )
         }
 
+        onLog("Root: Superuser granted via $resolvedSu.")
+
         // 2. Grant missing Bluetooth permissions if requested (Android 12+)
         val pkgName = context.packageName
         if (grantPermissions && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && PACKAGE_REGEX.matches(pkgName)) {
             onLog("Root: Ensuring BLUETOOTH_CONNECT & BLUETOOTH_SCAN permissions...")
             runSuCommand(
+                resolvedSu,
                 "pm grant $pkgName android.permission.BLUETOOTH_CONNECT 2>/dev/null; pm grant $pkgName android.permission.BLUETOOTH_SCAN 2>/dev/null",
                 SU_CMD_TIMEOUT_MS,
             )
@@ -89,7 +114,7 @@ object RootBtForceConnector {
         val adapter = btManager?.adapter
         if (adapter == null || !adapter.isEnabled) {
             onLog("Root: Enabling Bluetooth adapter...")
-            runSuCommand("cmd bluetooth_manager enable || svc bluetooth enable", SU_CMD_TIMEOUT_MS)
+            runSuCommand(resolvedSu, "cmd bluetooth_manager enable || svc bluetooth enable", SU_CMD_TIMEOUT_MS)
             var waited = 0L
             while (waited < 3000L && btManager?.adapter?.isEnabled != true) {
                 delay(250L)
@@ -104,7 +129,7 @@ object RootBtForceConnector {
         val appProcessCmd = "CLASSPATH='$safeApkPath' app_process /system/bin $entryClass $normalizedMac"
         onLog("Root: Forcing Bluetooth connection strictly to $normalizedMac...")
 
-        val helperResult = runSuCommand(appProcessCmd, SU_CMD_TIMEOUT_MS)
+        val helperResult = runSuCommand(resolvedSu, appProcessCmd, SU_CMD_TIMEOUT_MS)
         var helperReportedSuccess = false
         if (helperResult.output.isNotBlank()) {
             helperResult.output.lines()
@@ -130,7 +155,7 @@ object RootBtForceConnector {
         // 5. Fallback for ROMs supporting `cmd bluetooth_manager connect <MAC>`
         onLog("Root: Trying bluetooth_manager fallback for $normalizedMac...")
         val fallbackCmd = "cmd bluetooth_manager connect $normalizedMac"
-        val fallbackResult = runSuCommand(fallbackCmd, SU_CMD_TIMEOUT_MS)
+        val fallbackResult = runSuCommand(resolvedSu, fallbackCmd, SU_CMD_TIMEOUT_MS)
         if (fallbackResult.output.isNotBlank()) {
             fallbackResult.output.lines()
                 .map { it.trim() }
@@ -158,11 +183,15 @@ object RootBtForceConnector {
         val output: String,
     )
 
-    private suspend fun runSuCommand(command: String, timeoutMs: Long): ShellResult =
+    private suspend fun runSuCommand(
+        suBinary: String,
+        command: String,
+        timeoutMs: Long,
+    ): ShellResult =
         withContext(Dispatchers.IO) {
             var process: Process? = null
             try {
-                process = ProcessBuilder("su", "-c", command)
+                process = ProcessBuilder(suBinary, "-c", command)
                     .redirectErrorStream(true)
                     .start()
 
