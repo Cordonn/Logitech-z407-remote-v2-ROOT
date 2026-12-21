@@ -25,6 +25,13 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Restore consistent debug keystore
+        run: |
+          if [ -f debug.keystore.base64 ]; then
+            mkdir -p ~/.android
+            base64 -d debug.keystore.base64 > ~/.android/debug.keystore
+          fi
+
       - name: Build Debug APK
         run: ./gradlew assembleDebug
 
