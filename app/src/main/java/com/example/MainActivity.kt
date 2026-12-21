@@ -132,9 +132,10 @@ class MainActivity : ComponentActivity() {
 
                     AnimatedVisibility(
                         visible = showSplash,
-                        exit = fadeOut(animationSpec = tween(durationMillis = 240)),
+                        exit = fadeOut(animationSpec = tween(durationMillis = 150)),
                     ) {
                         Z407SplashOverlay(
+                            isAppReady = uiState.isEnvironmentReady,
                             onFinished = { showSplash = false },
                         )
                     }
