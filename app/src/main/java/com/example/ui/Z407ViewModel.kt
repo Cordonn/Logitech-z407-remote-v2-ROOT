@@ -65,6 +65,7 @@ data class BleLogEntry(
     val timestamp: String,
     val message: String,
     val type: LogEntryType,
+    val isHighlighted: Boolean = false,
 )
 
 data class Z407UiState(
@@ -441,8 +442,7 @@ class Z407ViewModel(application: Application) : AndroidViewModel(application) {
         val candidateMac = (targetMacOverride ?: _uiState.value.macAddress).trim().uppercase()
         if (!RootBtForceConnector.isValidMacAddress(candidateMac)) {
             val msg = "Invalid MAC address: $candidateMac"
-            appendLog("Error: Root connect — $msg", LogEntryType.ERROR)
-            _uiState.update { it.copy(statusFeedbackMessage = msg) }
+            appendLog("Error: Root connect — $msg", LogEntryType.ERROR, isHighlighted = true)
             return
         }
 
@@ -473,13 +473,20 @@ class Z407ViewModel(application: Application) : AndroidViewModel(application) {
                             msg.startsWith("Error") || msg.contains("ERR:") || msg.contains("WARN:") -> LogEntryType.ERROR
                             else -> LogEntryType.INFO
                         }
-                        appendLog(msg, type)
+                        val highlighted =
+                            msg.contains("Superuser granted", ignoreCase = true) ||
+                                msg.contains("Root granted", ignoreCase = true) ||
+                                msg.contains("Root unavailable", ignoreCase = true) ||
+                                msg.contains("OK:", ignoreCase = true)
+                        appendLog(msg, type, isHighlighted = highlighted)
                     },
                 )
                 refreshEnvironmentState()
-                _uiState.update {
-                    it.copy(statusFeedbackMessage = "Root: ${result.summary}")
-                }
+                appendLog(
+                    "Root: ${result.summary}",
+                    if (result.rootAvailable || result.success) LogEntryType.INFO else LogEntryType.ERROR,
+                    isHighlighted = true,
+                )
                 if (result.rootAvailable) {
                     sessionRootUnavailable = false
                     delay(350L)
@@ -707,13 +714,18 @@ class Z407ViewModel(application: Application) : AndroidViewModel(application) {
     fun formatLogsForClipboard(): String =
         _uiState.value.logs.joinToString("\n") { "[${it.timestamp}] ${it.message}" }
 
-    private fun appendLog(message: String, type: LogEntryType) {
+    private fun appendLog(
+        message: String,
+        type: LogEntryType,
+        isHighlighted: Boolean = false,
+    ) {
         val entry = synchronized(logLock) {
             BleLogEntry(
                 id = ++logSequence,
                 timestamp = timeFormatter.format(Date()),
                 message = message,
                 type = type,
+                isHighlighted = isHighlighted,
             )
         }
         _uiState.update { current ->

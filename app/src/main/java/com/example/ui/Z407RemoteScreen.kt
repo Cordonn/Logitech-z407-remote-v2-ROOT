@@ -156,9 +156,7 @@ fun Z407RemoteScreen(
     }
 
     LaunchedEffect(uiState.statusFeedbackMessage) {
-        val message = uiState.statusFeedbackMessage
-        if (!message.isNullOrBlank()) {
-            snackbarHostState.showSnackbar(message)
+        if (!uiState.statusFeedbackMessage.isNullOrBlank()) {
             onStatusFeedbackShown()
         }
     }
@@ -974,7 +972,11 @@ private fun BleLogCard(
                                 fontFamily = FontFamily.Monospace,
                                 fontSize = 11.sp,
                                 color = msgColor,
-                                fontWeight = if (entry.type == LogEntryType.RX) FontWeight.Bold else FontWeight.Normal,
+                                fontWeight = if (entry.type == LogEntryType.RX || entry.isHighlighted) {
+                                    FontWeight.Bold
+                                } else {
+                                    FontWeight.Normal
+                                },
                                 modifier = Modifier.weight(1f),
                             )
                         }
